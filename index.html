@@ -187,7 +187,7 @@ let progress=0,speed=0,steer=0,velocity=0,run=false,paused=false,startAt=0,elaps
 function format(ms){let m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,th=Math.floor(ms%1000);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(th).padStart(3,'0')}
 function setObj(s){$('obj').textContent=s}
 function startRace(){run=false;paused=false;elapsed=0;progress=0;speed=0;cpIndex=0;air=0;boost=0;checkpoints.forEach(c=>c.done=false);$('bar').style.width='0%';$('clock').textContent='00:00.000';$('overlay').style.display='none';$('pause').style.display='block';$('countdown').style.display='grid';let n=3;$('countdown').textContent=n;const timer=setInterval(()=>{n--;if(n>0)$('countdown').textContent=n;else if(n===0)$('countdown').textContent='GO!';else{$('countdown').style.display='none';clearInterval(timer);run=true;startAt=performance.now();last=startAt;setObj('Race live — pass every gold checkpoint!')}},700)}
-$('start').onclick=startRace;$('secondary').onclick=()=>{setObj('W/↑ accelerate · S/↓ brake · A/D steer · Space drift · R reset. Follow gold gates and drive over cyan boost strips.');};
+addEventListener('neon-start-race',startRace);$('secondary').onclick=()=>{setObj('W/↑ accelerate · S/↓ brake · A/D steer · Space drift · R reset. Follow gold gates and drive over cyan boost strips.');};
 $('pause').onclick=()=>{if(!run)return;paused=!paused;$('pause').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';setObj(paused?'Race paused.':'Back on track!');};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(k==='r'&&run)startRace();if(k==='escape'&&run)$('pause').click()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -225,5 +225,9 @@ if(run&&!paused){elapsed=now-startAt;$('clock').textContent=format(elapsed);cons
 const tangent=curve.getTangentAt(progress),camBack=tangent.clone().multiplyScalar(-12),target=car.position.clone().add(new THREE.Vector3(0,2.3,0));const camPos=car.position.clone().add(camBack).add(new THREE.Vector3(0,6.2,0));camera.position.lerp(camPos,.075);camLook.lerp(target,.12);camera.lookAt(camLook);renderer.render(scene,camera)}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))});
+</script>
+<script>
+// Keep the menu button responsive even though the 3D game is loaded as a module.
+document.getElementById('start').addEventListener('click',()=>window.dispatchEvent(new Event('neon-start-race')));
 </script>
 </body></html>

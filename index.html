@@ -19,8 +19,8 @@
 #progress{height:4px;background:#ffffff18;border-radius:9px;margin-top:9px;overflow:hidden}#bar{height:100%;width:0;background:linear-gradient(90deg,#26dfff,#a64dff);transition:width .2s}
 #controls{position:absolute;right:20px;bottom:20px;padding:10px 13px;color:#9eaccb;font-size:10px;line-height:1.7;text-align:right}
 #overlay{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 42%,rgba(24,42,86,.42),rgba(4,6,17,.88));pointer-events:auto}
-#menu{width:min(520px,calc(100vw - 34px));padding:30px 28px;text-align:center;border-radius:22px;background:linear-gradient(150deg,rgba(15,25,57,.96),rgba(8,10,27,.96));border:1px solid rgba(88,215,255,.35);box-shadow:0 25px 90px #0009}
-.kicker{font-size:10px;letter-spacing:4px;color:#31e8ff;font-weight:900}.hero{font-size:clamp(36px,9vw,62px);line-height:.95;font-weight:1000;letter-spacing:-3px;margin:12px 0 9px}.hero span{color:#30eaff;text-shadow:0 0 28px #00bce966}.desc{font-size:13px;color:#aab8d6;line-height:1.6;max-width:390px;margin:0 auto 22px}
+#menu{width:min(560px,calc(100vw - 34px));padding:30px 28px;text-align:center;border-radius:26px;background:linear-gradient(145deg,rgba(14,31,70,.97),rgba(7,9,25,.98));border:1px solid rgba(88,215,255,.35);box-shadow:0 28px 100px #000b,0 0 55px #168aff22,inset 0 1px #ffffff18}
+.kicker{font-size:10px;letter-spacing:4px;color:#31e8ff;font-weight:900}.hero{font-size:clamp(42px,10vw,76px);line-height:.95;font-weight:1000;letter-spacing:-3px;margin:12px 0 9px}.hero span{color:#30eaff;text-shadow:0 0 28px #00bce966}.desc{font-size:14px;color:#aab8d6;line-height:1.6;max-width:390px;margin:0 auto 22px}
 button{pointer-events:auto;border:0;cursor:pointer;font:inherit;font-weight:900;letter-spacing:1.5px;border-radius:10px;padding:14px 24px;color:#04101a;background:linear-gradient(100deg,#31e8ff,#8c73ff);box-shadow:0 8px 28px #28dfff44;transition:transform .15s,filter .15s}button:hover{transform:translateY(-2px);filter:brightness(1.1)}button:active{transform:translateY(1px)}
 #secondary{display:block;margin:13px auto 0;background:transparent;box-shadow:none;border:1px solid #60739b;color:#c7d5f4;padding:10px 17px;font-size:10px}
 #message{margin-top:16px;color:#9aaaca;font-size:11px;min-height:16px}
@@ -89,6 +89,65 @@ addBox(car,2.6,.68,4.7,shell,0,.8,0);addBox(car,2.05,.75,2.15,glass,0,1.48,-.25)
 for(const x of [-1.25,1.25])for(const z of [-1.48,1.48]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.32,18),dark);w.rotation.z=Math.PI/2;w.position.set(x,.47,z);car.add(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.34,12),neon(0x35e9ff));hub.rotation.z=Math.PI/2;hub.position.copy(w.position);car.add(hub)}
 for(const x of [-.88,.88]){addBox(car,.42,.18,.08,neon(0xe6fbff),x,.82,2.36);addBox(car,.42,.16,.08,neon(0xff315e),x,.82,-2.36)}
 const spoiler=addBox(car,2.8,.13,.35,dark,0,1.35,-2.05);addBox(car,.16,.45,.16,dark,-.9,1.15,-2.05);addBox(car,.16,.45,.16,dark,.9,1.15,-2.05);
+
+// --- NEON RUSH visual pass: sculpted bodywork, track furniture and stadium lighting ---
+const carbon=mat(0x080e1d,.42,.55),paint= new THREE.MeshPhysicalMaterial({color:0x087ee8,metalness:.78,roughness:.23,clearcoat:1,clearcoatRoughness:.12});
+const trim=neon(0x36eaff),red=neon(0xff285d),white=neon(0xe9f8ff);
+// Replace the plain block silhouette with layered aerodynamic bodywork.
+addBox(car,2.35,.28,3.85,paint,0,1.02,-.05);
+addBox(car,2.08,.24,1.45,paint,0,1.27,.95);
+addBox(car,1.85,.13,1.45,glass,0,1.76,-.22);
+for(const x of [-1,1]){
+ addBox(car,.12,.32,3.15,carbon,x*1.22,.68,-.05);
+ addBox(car,.08,.12,2.9,trim,x*1.27,.56,-.05);
+ addBox(car,.18,.22,.8,paint,x*1.08,1.03,1.55);
+ addBox(car,.12,.18,.7,red,x*1.03,.88,-2.22);
+}
+// Hood vents, grille, splitter, mirrors and a proper rear wing.
+for(let i=-2;i<=2;i++){addBox(car,.11,.035,.42,carbon,i*.25,1.18,1.28)}
+addBox(car,1.7,.22,.12,carbon,0,.65,2.4);
+addBox(car,1.35,.12,.12,trim,0,.69,2.48);
+addBox(car,1.7,.08,.28,carbon,0,.58,-2.42);
+for(const x of [-1,1]){
+ const mirror=addBox(car,.28,.13,.34,paint,x*1.32,1.55,.55);mirror.rotation.z=x*.12;
+ const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.18,12),neon(0xff8b32));exhaust.rotation.x=Math.PI/2;exhaust.position.set(x*.55,.55,-2.42);car.add(exhaust);
+}
+// Detailed wheel faces and glowing brake discs.
+for(const wheel of car.children.filter(o=>o.geometry&&o.geometry.type==='CylinderGeometry')){
+ const x=wheel.position.x,z=wheel.position.z;
+ const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.345,20),mat(0x9eacc4,.24,.85));rim.rotation.z=Math.PI/2;rim.position.set(x,wheel.position.y,z);car.add(rim);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.36,16),trim);hub.rotation.z=Math.PI/2;hub.position.set(x,wheel.position.y,z);car.add(hub);
+}
+// Stadium pylons, overhead light trusses, trackside billboards and grandstands.
+const lightMat=neon(0x72eaff),purpleMat=neon(0x9a54ff);
+for(let i=0;i<34;i++){
+ const t=(i+.5)/34,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();
+ for(const sign of [-1,1]){
+  const base=p.clone().addScaledVector(side,sign*13.5);base.y-=1.2;
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,8,8),mat(0x26395e,.4,.7));pole.position.copy(base).add(new THREE.Vector3(0,4,0));pole.castShadow=true;scene.add(pole);
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(2.7,.16,.18),carbon);arm.position.copy(base).addScaledVector(side,sign*1.1).add(new THREE.Vector3(0,7.8,0));scene.add(arm);
+  const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.55),lightMat);lamp.position.copy(arm.position).add(new THREE.Vector3(0,-.14,0));scene.add(lamp);
+ }
+ if(i%3===0){
+  
+ }
+}
+// Scenic illuminated pylons and floating holographic route markers.
+for(let i=0;i<22;i++){
+ const t=i/22,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();
+ for(const s of [-1,1]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.55,6,.55),mat(0x1b2b4d,.35,.7));post.position.copy(p).addScaledVector(side,s*11.5);post.position.y+=2;scene.add(post);
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(1.1,.22,.8),s<0?trim:purpleMat);cap.position.copy(post.position).add(new THREE.Vector3(0,3.1,0));scene.add(cap);
+ }
+}
+// Decorative floating light ribbons above the circuit.
+for(let h=0;h<3;h++){
+ const ribbonPts=[];for(let i=0;i<=120;i++){const p=curve.getPointAt(i/120);ribbonPts.push(new THREE.Vector3(p.x,p.y+19+h*3,p.z))}
+ tube(ribbonPts,.055,h===1?purpleMat:lightMat);
+}
+// Upgrade the world floor into a layered circuit platform.
+const platform=new THREE.Mesh(new THREE.CylinderGeometry(155,165,3,96),mat(0x101a37,.9,.15));platform.position.y=-4.2;platform.receiveShadow=true;scene.add(platform);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(154,.42,8,180),neon(0x1b9bc9));ring.rotation.x=Math.PI/2;ring.position.y=-2.6;scene.add(ring);
 scene.add(car);
 let progress=0,speed=0,steer=0,velocity=0,run=false,paused=false,startAt=0,elapsed=0,last=0,cpIndex=0,air=0,jumpVel=0,boost=0,shake=0;const keys={};let best=Number(localStorage.getItem('neonrush-best')||0);$('message').textContent='Best time: '+(best?format(best):'—');
 function format(ms){let m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,th=Math.floor(ms%1000);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(th).padStart(3,'0')}

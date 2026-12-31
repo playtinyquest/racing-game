@@ -46,14 +46,14 @@ button{pointer-events:auto;border:0;cursor:pointer;font:inherit;font-weight:900;
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $=id=>document.getElementById(id);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x080d25);scene.fog=new THREE.FogExp2(0x080d25,.0024);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8295a8);scene.fog=new THREE.FogExp2(0x101a27,.0019);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,900);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0x9acbff,0x17132c,1.45));const sun=new THREE.DirectionalLight(0xd4eaff,2.1);sun.position.set(-80,120,40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-150;sun.shadow.camera.right=150;sun.shadow.camera.top=150;sun.shadow.camera.bottom=-150;scene.add(sun);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9e9ff,0x334039,1.65));const sun=new THREE.DirectionalLight(0xffe4c1,2.4);sun.position.set(-80,120,40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-150;sun.shadow.camera.right=150;sun.shadow.camera.top=150;sun.shadow.camera.bottom=-150;scene.add(sun);
 const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
 const neon=(c)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:2.2,roughness:.28});
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(900,900),mat(0x0d1530));floor.rotation.x=-Math.PI/2;floor.position.y=-2;scene.add(floor);
-const grid=new THREE.GridHelper(800,100,0x1a4270,0x142344);grid.position.y=-1.85;scene.add(grid);
+const grid=new THREE.GridHelper(800,100,0x1a4270,0x142344);grid.position.y=-1.85;grid.material.transparent=true;grid.material.opacity=.12;scene.add(grid);
 // A flowing, elevated closed circuit.
 const pts=[
  new THREE.Vector3(0,3,0),new THREE.Vector3(0,3,48),new THREE.Vector3(18,5,82),new THREE.Vector3(52,10,94),
@@ -65,9 +65,25 @@ const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');const samples=520
 const verts=[],norms=[],uvs=[],indices=[],edgeL=[],edgeR=[];
 for(let i=0;i<=samples;i++){const t=i/samples,p=curve.getPointAt(t),n=frames.normals[i],b=frames.binormals[i];for(let j=0;j<=1;j++){const side=j?1:-1,v=p.clone().addScaledVector(n,side*roadWidth/2);verts.push(v.x,v.y,v.z);norms.push(0,1,0);uvs.push(j,i/10);if(j===0)edgeL.push(v);else edgeR.push(v)}if(i<samples){let a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}}
 const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));roadGeo.setIndex(indices);roadGeo.computeVertexNormals();
-const roadMat=new THREE.MeshStandardMaterial({color:0x252c43,roughness:.8,metalness:.12,side:THREE.DoubleSide});const road=new THREE.Mesh(roadGeo,roadMat);road.receiveShadow=true;scene.add(road);
+// Procedural asphalt surface: fine aggregate, subtle tire wear and repeated lane texture.
+const asphalt=document.createElement('canvas');asphalt.width=512;asphalt.height=512;const ax=asphalt.getContext('2d');
+ax.fillStyle='#343943';ax.fillRect(0,0,512,512);
+let seed=17;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+for(let i=0;i<18000;i++){const v=rand(),x=rand()*512,y=rand()*512;ax.fillStyle=v>.5?'rgba(255,255,255,.055)':'rgba(0,0,0,.075)';ax.fillRect(x,y,1+rand()*2,1+rand()*2)}
+for(let k=0;k<5;k++){ax.strokeStyle='rgba(12,17,24,.10)';ax.lineWidth=2+rand()*3;ax.beginPath();ax.moveTo(rand()*512,0);ax.bezierCurveTo(rand()*512,150,rand()*512,350,rand()*512,512);ax.stroke()}
+const asphaltTex=new THREE.CanvasTexture(asphalt);asphaltTex.wrapS=THREE.RepeatWrapping;asphaltTex.wrapT=THREE.RepeatWrapping;asphaltTex.repeat.set(2,18);asphaltTex.colorSpace=THREE.SRGBColorSpace;
+const roadMat=new THREE.MeshStandardMaterial({color:0xb0b4bd,map:asphaltTex,roughness:.96,metalness:.02,side:THREE.DoubleSide});const road=new THREE.Mesh(roadGeo,roadMat);road.receiveShadow=true;scene.add(road);
 function tube(points,radius,material){const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),points.length*2,radius,7,false);const o=new THREE.Mesh(g,material);scene.add(o);return o}
-tube(edgeL,.28,neon(0x16dfff));tube(edgeR,.28,neon(0xa44dff));
+// Realistic raised shoulders, alternating kerbs and steel safety barriers.
+const railMat=mat(0x8995a8,.34,.82),postMat=mat(0x303b50,.5,.7),kerbRed=mat(0xc84a52,.75),kerbWhite=mat(0xd9dde2,.7);
+for(const sideSign of [-1,1]){
+ const railPts=[],upperPts=[];
+ for(let i=0;i<=samples;i+=2){const t=i/samples,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();const edge=p.clone().addScaledVector(side,sideSign*7.5);railPts.push(edge.clone().add(new THREE.Vector3(0,1.25,0)));upperPts.push(edge.clone().add(new THREE.Vector3(0,1.65,0)));
+  if(i%8===0){const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.35,.16),postMat);post.position.copy(edge).add(new THREE.Vector3(0,.62,0));post.castShadow=true;scene.add(post)}
+ }
+ tube(railPts,.105,railMat);tube(upperPts,.055,railMat);
+ for(let i=0;i<samples;i+=4){const t=i/samples,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();const curb=new THREE.Mesh(new THREE.BoxGeometry(1.15,.16,2.1),((i/4)%2?kerbWhite:kerbRed));curb.position.copy(p).addScaledVector(side,sideSign*7.05).add(new THREE.Vector3(0,.08,0));curb.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),tan);curb.receiveShadow=true;scene.add(curb)}
+}
 const dashMat=mat(0xe5efff,.5,.2);
 for(let i=0;i<samples;i+=9){const p=curve.getPointAt(i/samples),tan=curve.getTangentAt(i/samples),q=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,2.1),dashMat);q.position.copy(p).add(new THREE.Vector3(0,.07,0));q.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),tan);scene.add(q)}
 // Support pylons beneath raised sections.
@@ -148,6 +164,24 @@ for(let h=0;h<3;h++){
 // Upgrade the world floor into a layered circuit platform.
 const platform=new THREE.Mesh(new THREE.CylinderGeometry(155,165,3,96),mat(0x101a37,.9,.15));platform.position.y=-4.2;platform.receiveShadow=true;scene.add(platform);
 const ring=new THREE.Mesh(new THREE.TorusGeometry(154,.42,8,180),neon(0x1b9bc9));ring.rotation.x=Math.PI/2;ring.position.y=-2.6;scene.add(ring);
+
+// Natural landscape beyond the circuit: rolling terrain, conifers and distant rocky ridges.
+const groundMat=mat(0x263b38,1,0);const terrain=new THREE.Mesh(new THREE.CircleGeometry(310,96),groundMat);terrain.rotation.x=-Math.PI/2;terrain.position.y=-2.15;scene.add(terrain);
+const bark=mat(0x49382e,.95),pineMats=[mat(0x294d48,.95),mat(0x345d50,.95),mat(0x1d3c3a,.95)];
+for(let i=0;i<125;i++){
+ const a=rand()*Math.PI*2,r=105+rand()*145,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const nearTrack=pts.some(p=>Math.hypot(p.x-x,p.z-z)<18);if(nearTrack)continue;
+ const h=4+rand()*8,trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.28,h*.35,7),bark);trunk.position.set(x,-2+h*.17,z);trunk.castShadow=true;scene.add(trunk);
+ for(let layer=0;layer<3;layer++){const cone=new THREE.Mesh(new THREE.ConeGeometry((3-layer*.65)*(h/9),h*.48,8),pineMats[(i+layer)%3]);cone.position.set(x,-2+h*.35+layer*h*.19,z);cone.castShadow=true;scene.add(cone)}
+}
+const ridgeMat=mat(0x18263d,1,0);
+for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=225,h=18+rand()*34,w=22+rand()*20;const peak=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),ridgeMat);peak.position.set(Math.cos(a)*r,-2+h*.35,Math.sin(a)*r);peak.rotation.y=rand()*Math.PI;scene.add(peak)}
+// Roadside sponsor boards and grandstand seating to give the circuit scale.
+const boardMat=mat(0x101a2e,.42,.55);
+for(let i=0;i<14;i++){const t=(i+.08)/14,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();for(const s of [-1,1]){
+ const board=new THREE.Mesh(new THREE.BoxGeometry(5.5,1.35,.18),boardMat);board.position.copy(p).addScaledVector(side,s*12.8);board.position.y+=1.5;board.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),tan);scene.add(board);
+ const stripe=new THREE.Mesh(new THREE.BoxGeometry(4.8,.12,.2),i%2?trim:purpleMat);stripe.position.copy(board.position).add(new THREE.Vector3(0,.48,0));stripe.quaternion.copy(board.quaternion);scene.add(stripe);
+}}
 scene.add(car);
 let progress=0,speed=0,steer=0,velocity=0,run=false,paused=false,startAt=0,elapsed=0,last=0,cpIndex=0,air=0,jumpVel=0,boost=0,shake=0;const keys={};let best=Number(localStorage.getItem('neonrush-best')||0);$('message').textContent='Best time: '+(best?format(best):'—');
 function format(ms){let m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,th=Math.floor(ms%1000);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(th).padStart(3,'0')}

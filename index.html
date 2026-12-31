@@ -63,7 +63,7 @@ const pts=[
 ];
 const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');const samples=520,frames=curve.computeFrenetFrames(samples,true),roadWidth=15;
 const verts=[],norms=[],uvs=[],indices=[],edgeL=[],edgeR=[];
-for(let i=0;i<=samples;i++){const t=i/samples,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();for(let j=0;j<=1;j++){const sign=j?1:-1,v=p.clone().addScaledVector(side,sign*roadWidth/2);verts.push(v.x,v.y+.035,v.z);norms.push(0,1,0);uvs.push(j,i/10);if(j===0)edgeL.push(v);else edgeR.push(v)}if(i<samples){let a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3)}}
+for(let i=0;i<=samples;i++){const t=i/samples,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();for(let j=0;j<=1;j++){const sign=j?1:-1,v=p.clone().addScaledVector(side,sign*roadWidth/2);verts.push(v.x,v.y+.035,v.z);norms.push(0,1,0);uvs.push(j,i/10);if(j===0)edgeL.push(v);else edgeR.push(v)}if(i<samples){let a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}}
 const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));roadGeo.setIndex(indices);roadGeo.computeVertexNormals();
 // Procedural asphalt surface: fine aggregate, subtle tire wear and repeated lane texture.
 const asphalt=document.createElement('canvas');asphalt.width=512;asphalt.height=512;const ax=asphalt.getContext('2d');

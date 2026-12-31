@@ -63,7 +63,7 @@ const pts=[
 ];
 const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');const samples=520,frames=curve.computeFrenetFrames(samples,true),roadWidth=15;
 const verts=[],norms=[],uvs=[],indices=[],edgeL=[],edgeR=[];
-for(let i=0;i<=samples;i++){const t=i/samples,p=curve.getPointAt(t),n=frames.normals[i],b=frames.binormals[i];for(let j=0;j<=1;j++){const side=j?1:-1,v=p.clone().addScaledVector(n,side*roadWidth/2);verts.push(v.x,v.y,v.z);norms.push(0,1,0);uvs.push(j,i/10);if(j===0)edgeL.push(v);else edgeR.push(v)}if(i<samples){let a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}}
+for(let i=0;i<=samples;i++){const t=i/samples,p=curve.getPointAt(t),tan=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();for(let j=0;j<=1;j++){const sign=j?1:-1,v=p.clone().addScaledVector(side,sign*roadWidth/2);verts.push(v.x,v.y+.035,v.z);norms.push(0,1,0);uvs.push(j,i/10);if(j===0)edgeL.push(v);else edgeR.push(v)}if(i<samples){let a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3)}}
 const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));roadGeo.setIndex(indices);roadGeo.computeVertexNormals();
 // Procedural asphalt surface: fine aggregate, subtle tire wear and repeated lane texture.
 const asphalt=document.createElement('canvas');asphalt.width=512;asphalt.height=512;const ax=asphalt.getContext('2d');
@@ -194,19 +194,33 @@ addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function bindTouch(id,key){const el=$(id);const down=e=>{e.preventDefault();keys[key]=true},up=e=>{e.preventDefault();keys[key]=false};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(v=>el.addEventListener(v,up))}
 bindTouch('left','a');bindTouch('right','d');bindTouch('gas','w');bindTouch('brake','s');
 function sampleAt(t){return curve.getPointAt((t%1+1)%1)}
-let carY=3,camLook=new THREE.Vector3();
-function resetCar(){progress=0;speed=0;air=0;car.position.copy(curve.getPointAt(.005));car.position.y+=.8;car.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),curve.getTangentAt(.005));setObj('Reset to the starting line.')}
+let carY=3,camLook=new THREE.Vector3(),lateralOffset=0,lateralVelocity=0,yawSlip=0;
+function resetCar(){progress=0;speed=0;air=0;lateralOffset=0;lateralVelocity=0;yawSlip=0;const p=curve.getPointAt(.005);car.position.copy(p);car.position.y+=.8;car.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),curve.getTangentAt(.005));setObj('Reset to the starting line.')}
 resetCar();
 function finish(){run=false;const score=elapsed;if(!best||score<best){best=score;localStorage.setItem('neonrush-best',String(best));$('message').textContent='NEW BEST: '+format(best)}else $('message').textContent='Best time: '+format(best);$('overlay').style.display='grid';$('pause').style.display='none';$('start').textContent='RACE AGAIN';$('message').textContent+=' · Your time: '+format(score)}
 function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-(last||now))/1000,.035);last=now;
-if(run&&!paused){elapsed=now-startAt;$('clock').textContent=format(elapsed);const accel=keys.w||keys.arrowup,brake=keys.s||keys.arrowdown,left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright,drift=keys[' '];speed+=(accel?34:0)*dt;speed-=(brake?48:0)*dt;speed*=Math.pow(drift?.982:.994,dt*60);speed=THREE.MathUtils.clamp(speed,0,78);let steerInput=(right?1:0)-(left?1:0);steer=THREE.MathUtils.damp(steer,steerInput,6,dt);
-let t=progress;const tangent=curve.getTangentAt(t);const side=new THREE.Vector3().crossVectors(tangent,new THREE.Vector3(0,1,0)).normalize();const lateral=side.dot(car.position.clone().sub(sampleAt(t)));car.position.addScaledVector(tangent,speed*dt*.115);car.position.addScaledVector(side,steer*speed*dt*.022);progress=(progress+speed*dt*.00088+1)%1;
-const p=sampleAt(progress),tan=curve.getTangentAt(progress),desired=p.clone().addScaledVector(side,lateral*.35);car.position.x=THREE.MathUtils.lerp(car.position.x,desired.x,.035);car.position.z=THREE.MathUtils.lerp(car.position.z,desired.z,.035);
-const jumpZone=(progress>.22&&progress<.245)||(progress>.59&&progress<.615);if(jumpZone&&air===0&&speed>28){air=.001;jumpVel=7.5}if(air>0){air+=dt;jumpVel-=18*dt;car.position.y+=jumpVel*dt;if(car.position.y<p.y+.8){car.position.y=p.y+.8;air=0;jumpVel=0}}else car.position.y=THREE.MathUtils.lerp(car.position.y,p.y+.8,.18);
-const nextTangent=curve.getTangentAt(progress);const facing=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),nextTangent);const bank=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-steer*.13);car.quaternion.slerp(facing.multiply(bank),.14);
-boosts.forEach(b=>{if(Math.abs(progress-b.t)<.012&&b.used<now){speed=Math.min(90,speed+20);b.used=now+1800;setObj('BOOST! Speed burst activated.')}});
-const c=checkpoints[cpIndex];if(c&&Math.abs(progress-c.t)<.012){c.done=true;cpIndex++;$('bar').style.width=(cpIndex/checkpoints.length*100)+'%';if(cpIndex===checkpoints.length){finish()}else setObj('Checkpoint '+cpIndex+' / '+checkpoints.length+' — keep pushing!')}
-$('speed').textContent=String(Math.round(speed*3.6)).padStart(3,'0');
+if(run&&!paused){elapsed=now-startAt;$('clock').textContent=format(elapsed);const throttle=keys.w||keys.arrowup,braking=keys.s||keys.arrowdown,left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright,handbrake=keys[' '];const steerInput=(right?1:0)-(left?1:0);
+ // Speed is now metres/second. Throttle, braking, rolling drag and grip are time-based.
+ const engineForce=throttle?19:0,brakeForce=braking?34:0,rolling=1.15+(speed*speed*.0035);speed=THREE.MathUtils.clamp(speed+(engineForce-brakeForce-rolling)*dt,0,72);
+ const t=progress,center=sampleAt(t),tangent=curve.getTangentAt(t),side=new THREE.Vector3().crossVectors(tangent,new THREE.Vector3(0,1,0)).normalize();
+ // Steering creates lateral acceleration; tyres progressively pull the car back toward the racing line.
+ const grip=handbrake?1.15:5.8,lateralAccel=steerInput*(4+speed*.42)*(handbrake?1.45:1);
+ lateralVelocity+=lateralAccel*dt;lateralVelocity-=lateralVelocity*grip*dt;lateralOffset+=lateralVelocity*dt;
+ const roadLimit=roadWidth*.5-1.65;if(Math.abs(lateralOffset)>roadLimit){lateralOffset=THREE.MathUtils.clamp(lateralOffset,-roadLimit,roadLimit);lateralVelocity*=-.22;speed*=.985}
+ const distance=speed*dt;progress=(progress+distance/curve.getLength())%1;
+ const p=sampleAt(progress),tan=curve.getTangentAt(progress),roadSide=new THREE.Vector3().crossVectors(tan,new THREE.Vector3(0,1,0)).normalize();
+ const target=p.clone().addScaledVector(roadSide,lateralOffset);car.position.x=target.x;car.position.z=target.z;
+ const jumpZone=(progress>.22&&progress<.245)||(progress>.59&&progress<.615);if(jumpZone&&air===0&&speed>19){air=.001;jumpVel=7.5}if(air>0){air+=dt;jumpVel-=18*dt;car.position.y+=jumpVel*dt;if(car.position.y<p.y+.8){car.position.y=p.y+.8;air=0;jumpVel=0}}else car.position.y=THREE.MathUtils.lerp(car.position.y,p.y+.8,.28);
+ // Follow the road heading while allowing a little controlled yaw under steering.
+ const heading=tan.clone().addScaledVector(roadSide,THREE.MathUtils.clamp(lateralVelocity*.035,-.22,.22)).normalize();
+ const facing=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),heading);
+ const bank=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-steerInput*.09*THREE.MathUtils.clamp(speed/28,0,1));
+ car.quaternion.slerp(facing.multiply(bank),1-Math.exp(-7*dt));
+ boosts.forEach(b=>{if(Math.abs(progress-b.t)<.012&&b.used<now){speed=Math.min(78,speed+9);b.used=now+1800;setObj('BOOST! Speed burst activated.')}});
+ const c=checkpoints[cpIndex];if(c&&Math.abs(progress-c.t)<.012){c.done=true;cpIndex++;$('bar').style.width=(cpIndex/checkpoints.length*100)+'%';if(cpIndex===checkpoints.length){finish()}else setObj('Checkpoint '+cpIndex+' / '+checkpoints.length+' — keep pushing!')}
+ $('speed').textContent=String(Math.round(speed*3.6)).padStart(3,'0');
+ }
+ $('speed').textContent=String(Math.round(speed*3.6)).padStart(3,'0');
 }
 const tangent=curve.getTangentAt(progress),camBack=tangent.clone().multiplyScalar(-12),target=car.position.clone().add(new THREE.Vector3(0,2.3,0));const camPos=car.position.clone().add(camBack).add(new THREE.Vector3(0,6.2,0));camera.position.lerp(camPos,.075);camLook.lerp(target,.12);camera.lookAt(camLook);renderer.render(scene,camera)}
 requestAnimationFrame(animate);
